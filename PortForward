@@ -1,0 +1,48 @@
+
+前提条件の確認
+
+• クライアントPC：中継PCのIPアドレスに通信できること。
+• 中継PC：クライアントPCとSQL Serverの両方に通信できること。
+• SQL Server：TCP/IP接続が有効になっており、ポート番号（通常は 1433）が分かっていること。
+
+
+手順1：中継PCでポートフォワードを設定する
+
+中継PCでコマンドプロンプトまたはPowerShellを「管理者として実行」し、以下のコマンドを入力します。
+cmd
+netsh interface portproxy add v4tov4 listenport=1433 listenaddress=0.0.0.0 connectport=1433 connectaddress=＜SQLServerのIPアドレス＞
+
+※ ＜SQLServerのIPアドレス＞ の部分は実際のIP（例：192.168.1.50）に書き換えてください。
+【設定の確認コマンド】
+正しく登録されたか確認するには、以下を実行します。
+cmd
+netsh interface portproxy show all
+
+手順2：中継PCのファイアウォールを許可する
+
+ポートフォワードを設定しても、中継PCのWindowsファイアウォールが外部からの通信をブロックすることがあります。以下のコマンド（管理者権限）でポート 1433 を開放します。
+cmd
+netsh advfirewall firewall add rule name="SQLServer PortForward" dir=in action=allow protocol=TCP localport=1433
+
+手順3：クライアントPCから接続する
+
+クライアントPCのアプリやSSMS（SQL Server Management Studio）の接続先サーバー名には、本来のSQL Serverではなく「中継PCのIPアドレス」を指定して接続します。
+• 接続先サーバー：＜中継PCのIPアドレス＞（例：192.168.1.100）
+• ポート：1433（デフォルトと異なるポートで待ち受けた場合は 192.168.1.100,14330 のようにカンマ区切りで指定）
+
+不要になった際の削除方法
+
+テストが終わった後など、中継PCの設定を元に戻す場合は以下のコマンド（管理者権限）を実行します。
+ポートフォワードの削除：
+cmd
+netsh interface portproxy delete v4tov4 listenport=1433 listenaddress=0.0.0.0
+コードは注意してご使用ください。
+ファイアウォールルールの削除：
+cmd
+netsh advfirewall firewall delete rule name="SQLServer PortForward"
+
+うまくいかない場合のチェックポイント
+
+• 名前付きインスタンスの場合：SQL Serverが「PC名\SQLEXPRESS」のような名前付きインスタンスの場合、ポート番号が動的（1433以外）になっていることがあります。SQL Server構成マネージャーで固定ポートを確認し、connectport にその番号を指定してください。
+• IP Helperサービス：中継PCのWindowsサービス「IP Helper」が停止していると portproxy が機能しません。サービス一覧から起動しているか確認してください。
+
